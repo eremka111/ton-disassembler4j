@@ -1,22 +1,22 @@
 package org.ton;
 
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.ton.java.address.Address;
 import org.ton.java.cell.Cell;
 import org.ton.java.fift.FiftRunner;
 import org.ton.java.func.FuncRunner;
 import org.ton.java.tonlib.Tonlib;
-import org.ton.java.tonlib.types.AccountState;
 import org.ton.java.tonlib.types.FullAccountState;
 import org.ton.java.utils.Utils;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -52,12 +52,11 @@ public class DisassemblerTest {
         assertEquals(loadSnapshot("nft"), result);
     }
 
-    @Disabled
     @Test
     public void shouldDumpMethod() throws Exception {
         String code = loadFiftFromFunc();
         Cell codeCell = Cell.fromBoc(code);
-        String result = Disassembler.fromCode(codeCell);
+        String result = normalizeLines(Disassembler.fromCode(codeCell));
         assertEquals(loadSnapshot("dump"), result);
     }
 
@@ -98,26 +97,24 @@ public class DisassemblerTest {
         return code;
     }
 
-
     private String loadSnapshot(String addr) throws IOException {
         Path snapshotPath = Paths.get(TXT_DIR, addr + ".txt");
         if (Files.exists(snapshotPath)) {
-            return Files.readString(snapshotPath);
-        }
-        else {
+            byte[] bytes = Files.readAllBytes(snapshotPath);
+            return new String(bytes, StandardCharsets.UTF_8);
+        } else {
             throw new IOException("Snapshot not found: " + snapshotPath);
         }
     }
 
     private String loadFiftFromFunc() throws IOException {
-        String rawInstruction = """
-                () main() {
-
-                }
-
-                () owner() method_id {
-
-                }""";
+        String rawInstruction = "    () main() {\n" +
+                "\n" +
+                "    }\n" +
+                "\n" +
+                "    () owner() method_id {\n" +
+                "\n" +
+                "    }";
 
         String funcFileName = "test.fc";
         File funcFile = Paths.get(BASE_DIR + funcFileName).toFile();
@@ -134,6 +131,12 @@ public class DisassemblerTest {
 
         if (Files.notExists(fiftFile.toPath())) {
             Files.write(fiftFile.toPath(), fiftCode.getBytes());
+            if (!fiftCode.contains("2 boc+>B")) {
+                Files.write(
+                        fiftFile.toPath(),
+                        "2 boc+>B dup Bx.".getBytes(),
+                        StandardOpenOption.APPEND);
+            }
         }
 
         FiftRunner fiftRunner = FiftRunner.builder().build();
